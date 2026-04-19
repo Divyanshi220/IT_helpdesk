@@ -1,0 +1,6 @@
+/* Removed default Vite App.css styles since we use index.css for everything */
+
+.app-container {
+  width: 100%;
+  min-height: 100vh;
+}
