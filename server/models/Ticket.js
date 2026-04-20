@@ -8,7 +8,12 @@ const ticketSchema = new mongoose.Schema({
   description: { type: String, required: true },
   category: { type: String, required: true },
   priority: { type: String, default: 'Low' },
-  status: { type: String, default: 'Open', enum: ['Open', 'In Progress', 'Resolved'] }
+  status: { type: String, default: 'Open', enum: ['Open', 'In Progress', 'Resolved'] },
+  notes: [{
+    sender: String,
+    message: String,
+    time: { type: Date, default: Date.now }
+  }]
 }, { timestamps: true });
 
 module.exports = mongoose.model('Ticket', ticketSchema);

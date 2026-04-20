@@ -2,19 +2,28 @@ const express = require('express');
 const router = express.Router();
 const Ticket = require('../models/Ticket');
 const aiService = require('../services/aiService');
+const { protect } = require('../middleware/auth');
 
-// Get all tickets
-router.get('/', async (req, res) => {
+// Get all tickets - Protected
+router.get('/', protect, async (req, res) => {
   try {
-    const tickets = await Ticket.find().sort({ createdAt: -1 });
+    // If user is admin, they see everything. If they are 'user', they see only their own?
+    // For now, let's allow admins to see all, and users to see all (as it's a helpdesk) 
+    // OR we Filter by email if they are a standard user.
+    let query = {};
+    if (req.user.role === 'user') {
+       query = { email: req.user.email };
+    }
+    
+    const tickets = await Ticket.find(query).sort({ createdAt: -1 });
     res.json(tickets);
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
 });
 
-// Update standard route overrides to support specific tickets
-router.get('/:id', async (req, res) => {
+// Update standard route overrides to support specific tickets - Protected
+router.get('/:id', protect, async (req, res) => {
   try {
     // Mongo maps this based on formatting, but assuming frontend sends _id
     const ticket = await Ticket.findById(req.params.id);
@@ -28,8 +37,8 @@ router.get('/:id', async (req, res) => {
   }
 });
 
-// Create new ticket
-router.post('/', async (req, res) => {
+// Create new ticket - Protected
+router.post('/', protect, async (req, res) => {
   try {
     const newTicket = new Ticket(req.body);
     const savedTicket = await newTicket.save();
@@ -61,8 +70,8 @@ router.post('/', async (req, res) => {
   }
 });
 
-// Add a note
-router.post('/:id/notes', async (req, res) => {
+// Add a note - Protected
+router.post('/:id/notes', protect, async (req, res) => {
   try {
      const ticket = await Ticket.findById(req.params.id);
      if (!ticket) return res.status(404).json({ error: "Ticket not found" });
@@ -84,8 +93,8 @@ router.post('/:id/notes', async (req, res) => {
   }
 });
 
-// Update status
-router.put('/:id/status', async (req, res) => {
+// Update status - Protected
+router.put('/:id/status', protect, async (req, res) => {
   try {
      const ticket = await Ticket.findById(req.params.id);
      if (!ticket) return res.status(404).json({ error: "Ticket not found" });

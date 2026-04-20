@@ -2,8 +2,9 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getTickets } from '../utils/mockApi';
 import { useAuth } from '../context/AuthContext';
+import AnalyticsPanel from './AnalyticsPanel';
 import { 
-  PlusCircle, CheckCircle, Clock, Activity, Inbox
+  PlusCircle, Clock, Inbox, ChevronRight, Activity, Loader2
 } from 'lucide-react';
 
 const UserDashboard = () => {
@@ -17,7 +18,6 @@ const UserDashboard = () => {
       setIsLoading(true);
       try {
         const data = await getTickets();
-        // Filter purely to the current user's email
         const userTickets = data.filter(t => t.email.toLowerCase() === currentUser.email);
         setTickets(userTickets);
       } catch (error) {
@@ -30,68 +30,131 @@ const UserDashboard = () => {
   }, [currentUser]);
 
   const getStatusBadge = (status) => {
-    switch(status) {
-      case 'Resolved': return 'bg-success/20 text-success border-success/30';
-      case 'In Progress': return 'bg-warning/20 text-warning border-warning/30';
-      default: return 'bg-primary/20 text-primary border-primary/30';
-    }
+    if (status === 'Resolved') return 'badge-green';
+    if (status === 'In Progress') return 'badge-blue';
+    return 'badge-gray';
   };
 
+  const statusLabel = (s) => s === 'In Progress' ? 'Working' : s;
+
+  const getPriorityBadge = (p) => {
+    if (p === 'High') return 'badge-red';
+    if (p === 'Medium') return 'badge-yellow';
+    return 'badge-green';
+  };
+
+  if (isLoading) {
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: 'calc(100vh - 56px)' }}>
+        <Loader2 className="animate-spin" size={32} style={{ color: '#3b82f6', marginBottom: 12 }} />
+        <span style={{ fontSize: 13, fontWeight: 500, color: '#94a3b8' }}>Loading your tickets...</span>
+      </div>
+    );
+  }
+
   return (
-    <div className="max-w-5xl mx-auto p-6 animate-fadeIn py-12">
-      <div className="mb-8 flex flex-col md:flex-row md:items-end justify-between gap-4">
+    <div style={{ maxWidth: 1000, margin: '0 auto', padding: '32px 24px' }}>
+      
+      {/* Page Header */}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 32, flexWrap: 'wrap', gap: 16 }}>
         <div>
-          <h1 className="text-3xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-primary to-secondary">
-            My Helpdesk Requests
-          </h1>
-          <p className="text-text-muted mt-2">Welcome back. Here are your previously submitted tickets.</p>
+          <h1 style={{ fontSize: 24, fontWeight: 700, color: '#0f172a', marginBottom: 4 }}>My Tickets</h1>
+          <p style={{ fontSize: 14, color: '#64748b' }}>Track the status of your support requests.</p>
         </div>
-        <button 
-           onClick={() => navigate('/submit')}
-           className="btn btn-primary"
+        <button
+          onClick={() => navigate('/submit')}
+          className="btn btn-primary"
+          style={{ padding: '10px 20px', borderRadius: 10, fontWeight: 600, fontSize: 13 }}
         >
-           <PlusCircle size={18} /> New Request
+          <PlusCircle size={16} /> New Request
         </button>
       </div>
 
-      <div className="glass-panel overflow-hidden">
-        {isLoading ? (
-          <div className="p-12 flex justify-center text-primary">
-            <Activity className="animate-spin" size={32} />
-          </div>
-        ) : tickets.length === 0 ? (
-          <div className="p-16 text-center text-text-muted flex flex-col items-center">
-            <Inbox className="mb-4 opacity-30" size={64} />
-            <h3 className="text-xl font-medium text-text-light mb-2">No Active Tickets</h3>
-            <p className="max-w-md">You haven't submitted any IT requests yet. Click the "New Request" button above if you need assistance!</p>
+      {/* Metrics Row */}
+      <AnalyticsPanel tickets={tickets} />
+
+      {/* Ticket List */}
+      <div style={{ marginBottom: 12 }}>
+        <h2 style={{ fontSize: 15, fontWeight: 700, color: '#0f172a' }}>Recent Activity</h2>
+      </div>
+
+      <div style={{
+        background: '#fff', borderRadius: 12, border: '1px solid #f1f5f9',
+        boxShadow: '0 1px 3px rgba(0,0,0,0.04)', overflow: 'hidden',
+      }}>
+        {tickets.length === 0 ? (
+          <div style={{ padding: 64, textAlign: 'center' }}>
+            <div style={{
+              width: 64, height: 64, borderRadius: '50%', background: '#f8fafc',
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+              margin: '0 auto 16px', border: '1px solid #f1f5f9',
+            }}>
+              <Inbox size={28} style={{ color: '#cbd5e1' }} />
+            </div>
+            <p style={{ fontSize: 16, fontWeight: 700, color: '#0f172a', marginBottom: 6 }}>No tickets yet</p>
+            <p style={{ fontSize: 13, color: '#94a3b8', maxWidth: 300, margin: '0 auto 20px' }}>
+              Everything looks good! Create a ticket when you need IT support.
+            </p>
+            <button
+              onClick={() => navigate('/submit')}
+              className="btn btn-primary"
+              style={{ padding: '10px 24px', borderRadius: 10, fontWeight: 600, fontSize: 13 }}
+            >
+              Create First Ticket
+            </button>
           </div>
         ) : (
-          <div className="flex flex-col">
-              {tickets.map((ticket, idx) => (
-                 <div 
-                   key={ticket.id}
-                   onClick={() => navigate(`/ticket/${ticket.id}`)}
-                   className={`p-6 flex flex-col md:flex-row md:items-center justify-between gap-4 cursor-pointer hover:bg-white/5 transition group ${idx !== tickets.length - 1 ? 'border-b border-glass-border/50' : ''}`}
-                 >
-                    <div className="flex-1">
-                       <div className="flex items-center gap-3 mb-2">
-                          <span className="font-mono text-xs text-text-muted">{ticket.id}</span>
-                          <span className={`text-xs px-2 py-0.5 border rounded-md font-semibold flex items-center gap-1 ${getStatusBadge(ticket.status)}`}>
-                             {ticket.status === 'Open' && <Clock size={10} />}
-                             {ticket.status === 'Resolved' && <CheckCircle size={10} />}
-                             {ticket.status === 'In Progress' && <Activity size={10} />}
-                             {ticket.status}
-                          </span>
-                       </div>
-                       <h3 className="text-lg font-medium group-hover:text-primary transition">{ticket.title}</h3>
-                       <div className="text-sm text-text-muted mt-1 flex gap-3">
-                          <span>{new Date(ticket.createdAt).toLocaleDateString()}</span>
-                          <span>•</span>
-                          <span>{ticket.category}</span>
-                       </div>
-                    </div>
-                 </div>
-              ))}
+          <div>
+            {tickets.map((ticket, idx) => (
+              <div
+                key={ticket.id}
+                onClick={() => navigate(`/ticket/${ticket.id}`)}
+                style={{
+                  padding: '20px 24px',
+                  display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                  cursor: 'pointer', transition: 'background 0.15s',
+                  borderBottom: idx < tickets.length - 1 ? '1px solid #f8fafc' : 'none',
+                }}
+                onMouseEnter={e => e.currentTarget.style.background = '#fafbfc'}
+                onMouseLeave={e => e.currentTarget.style.background = '#fff'}
+              >
+                <div style={{ flex: 1, overflow: 'hidden', paddingRight: 24 }}>
+                  {/* Top row: ID + badges */}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6 }}>
+                    <span style={{
+                      fontFamily: "'JetBrains Mono', monospace", fontSize: 11,
+                      color: '#94a3b8', fontWeight: 600, background: '#f8fafc',
+                      border: '1px solid #f1f5f9', padding: '2px 8px', borderRadius: 4,
+                    }}>{ticket.id}</span>
+                    <span className={`badge ${getStatusBadge(ticket.status)}`}>{statusLabel(ticket.status)}</span>
+                    <span className={`badge ${getPriorityBadge(ticket.priority)}`}>{ticket.priority}</span>
+                  </div>
+                  
+                  {/* Title */}
+                  <h3 style={{ fontSize: 15, fontWeight: 600, color: '#0f172a', marginBottom: 4, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {ticket.title}
+                  </h3>
+                  
+                  {/* Meta */}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 12, fontSize: 12, color: '#94a3b8' }}>
+                    <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                      <Clock size={12} /> {new Date(ticket.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
+                    </span>
+                    <span>•</span>
+                    <span>{ticket.category}</span>
+                  </div>
+                </div>
+
+                <div style={{
+                  width: 36, height: 36, borderRadius: 10,
+                  border: '1px solid #f1f5f9', display: 'flex',
+                  alignItems: 'center', justifyContent: 'center',
+                  color: '#cbd5e1', flexShrink: 0, transition: 'all 0.15s',
+                }}>
+                  <ChevronRight size={18} />
+                </div>
+              </div>
+            ))}
           </div>
         )}
       </div>

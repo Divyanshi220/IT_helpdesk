@@ -1,13 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { 
-  getTicketById, updateTicketStatus, addTicketNote 
-} from '../utils/mockApi';
-import { 
-  ArrowLeft, CheckCircle, Clock, Activity, 
-  Send, User, MessageSquare, Sparkles
-} from 'lucide-react';
+import { getTicketById, updateTicketStatus, addTicketNote } from '../utils/mockApi';
+import { ArrowLeft, CheckCircle2, Clock, Activity, Send, User, MessageSquare, Sparkles, MoreHorizontal } from 'lucide-react';
 
 const TicketDetails = () => {
   const { id } = useParams();
@@ -22,243 +17,244 @@ const TicketDetails = () => {
 
   useEffect(() => {
     const fetchTicket = async () => {
-      try {
-        const data = await getTicketById(id);
-        setTicket(data);
-      } catch (err) {
-         setError('Ticket not found or backend unavailable.');
-      } finally {
-        setIsLoading(false);
-      }
+      try { const data = await getTicketById(id); setTicket(data); }
+      catch (err) { setError('Ticket not found or backend unavailable.'); }
+      finally { setIsLoading(false); }
     };
     fetchTicket();
   }, [id]);
 
   const handleStatusChange = async (e) => {
     const newStatus = e.target.value;
-    try {
-      const updated = await updateTicketStatus(id, newStatus);
-      setTicket({ ...ticket, status: updated.status });
-    } catch (err) {
-      console.error(err);
-    }
+    try { const updated = await updateTicketStatus(id, newStatus); setTicket({ ...ticket, status: updated.status }); }
+    catch (err) { console.error(err); }
   };
 
   const handleAddNote = async (e) => {
     e.preventDefault();
     if (!noteText.trim()) return;
-
     setIsSubmitting(true);
-    try {
-      const updated = await addTicketNote(id, noteText);
-      setTicket(updated);
-      setNoteText('');
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setIsSubmitting(false);
-    }
+    try { const updated = await addTicketNote(id, noteText); setTicket(updated); setNoteText(''); }
+    catch (err) { console.error(err); }
+    finally { setIsSubmitting(false); }
   };
 
-  const getPriorityBadge = (priority) => {
-    switch(priority) {
-      case 'High': return 'bg-error/20 text-error border-error/30';
-      case 'Medium': return 'bg-warning/20 text-warning border-warning/30';
-      default: return 'bg-success/20 text-success border-success/30';
-    }
-  };
-
-  const getStatusBadge = (status) => {
-    switch(status) {
-      case 'Resolved': return 'bg-success/20 text-success border-success/30';
-      case 'In Progress': return 'bg-warning/20 text-warning border-warning/30';
-      default: return 'bg-primary/20 text-primary border-primary/30';
-    }
-  };
+  const getPriorityBadge = (p) => p === 'High' ? 'badge-red' : p === 'Medium' ? 'badge-yellow' : 'badge-green';
+  const getStatusBadge = (s) => s === 'Resolved' ? 'badge-green' : s === 'In Progress' ? 'badge-blue' : 'badge-gray';
+  const statusLabel = (s) => s === 'In Progress' ? 'Working' : s;
 
   if (isLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <Activity className="animate-spin text-primary" size={40} />
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: 'calc(100vh - 56px)' }}>
+        <Activity className="animate-spin" size={32} style={{ color: '#3b82f6', marginBottom: 12 }} />
+        <span style={{ fontSize: 13, fontWeight: 500, color: '#94a3b8' }}>Loading ticket...</span>
       </div>
     );
   }
 
   if (error || !ticket) {
     return (
-      <div className="max-w-4xl mx-auto p-6 py-12 text-center animate-fadeIn">
-         <div className="glass-panel p-12 inline-block">
-            <h2 className="text-2xl font-bold text-error mb-4">{error}</h2>
-            <button className="btn bg-bg-darker hover:bg-glass-bg border border-glass-border" onClick={() => navigate('/dashboard')}>
-              Back to Dashboard
-            </button>
-         </div>
+      <div style={{ maxWidth: 400, margin: '80px auto', textAlign: 'center' }} className="animate-fadeIn">
+        <div style={{ background: '#fff', borderRadius: 12, padding: 40, border: '1px solid #f1f5f9', boxShadow: '0 4px 12px rgba(0,0,0,0.06)' }}>
+          <h2 style={{ fontSize: 18, fontWeight: 700, color: '#ef4444', marginBottom: 16 }}>{error}</h2>
+          <button className="btn btn-primary" onClick={() => navigate('/dashboard')}>Return to Dashboard</button>
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="max-w-6xl mx-auto p-6 py-12 animate-fadeIn grid grid-cols-1 md:grid-cols-[1fr_350px] gap-8">
+    <div style={{ maxWidth: 1100, margin: '0 auto', padding: '32px 24px', display: 'flex', gap: 32, alignItems: 'flex-start' }} className="animate-fadeIn">
       
-      {/* Left Column: Thread & Details */}
-      <div className="flex flex-col gap-6">
-        {/* Navigation & Header */}
+      {/* Left: Content */}
+      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 24 }}>
+        
+        {/* Back + Header */}
         <div>
-          <button 
-            onClick={() => navigate('/dashboard')}
-            className="flex items-center gap-2 text-text-muted hover:text-primary transition mb-4"
-          >
+          <button onClick={() => navigate('/dashboard')} style={{
+            background: 'none', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6,
+            fontSize: 13, fontWeight: 600, color: '#94a3b8', marginBottom: 20, padding: 0, fontFamily: 'inherit',
+          }}>
             <ArrowLeft size={16} /> Back to Dashboard
           </button>
           
-          <div className="flex justify-between items-start">
-             <h1 className="text-3xl font-bold">{ticket.title}</h1>
-             <div className="font-mono text-text-muted text-lg">{ticket.id}</div>
+          <h1 style={{ fontSize: 24, fontWeight: 700, color: '#0f172a', marginBottom: 8 }}>{ticket.title}</h1>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 11, fontWeight: 600, color: '#94a3b8', background: '#f8fafc', border: '1px solid #f1f5f9', padding: '2px 8px', borderRadius: 4 }}>{ticket.id}</span>
+            <span className={`badge ${getStatusBadge(ticket.status)}`}>{statusLabel(ticket.status)}</span>
+            <span style={{ fontSize: 11, color: '#cbd5e1' }}>{new Date(ticket.createdAt).toLocaleString()}</span>
           </div>
         </div>
 
-        {/* User Original Request */}
-        <div className="glass-panel p-6">
-           <div className="flex items-center gap-3 mb-4">
-              <div className="w-10 h-10 rounded-full bg-primary/20 text-primary flex items-center justify-center">
-                 <User size={20} />
-              </div>
-              <div>
-                 <div className="font-medium">{ticket.email}</div>
-                 <div className="text-xs text-text-muted">{new Date(ticket.createdAt).toLocaleString()}</div>
-              </div>
-           </div>
-           
-           <div className="bg-bg-darker/50 border border-glass-border rounded-lg p-5">
-              <p className="whitespace-pre-wrap leading-relaxed">{ticket.description}</p>
-              
-              {ticket.system && (
-                 <div className="mt-4 pt-4 border-t border-glass-border flex gap-2 text-sm text-text-muted">
-                    <strong>System Affected:</strong> {ticket.system}
-                 </div>
-              )}
-           </div>
+        {/* Original Request */}
+        <div style={{ background: '#fff', borderRadius: 12, border: '1px solid #f1f5f9', boxShadow: '0 1px 4px rgba(0,0,0,0.04)', overflow: 'hidden' }}>
+          <div style={{ background: '#fafbfc', padding: '16px 24px', display: 'flex', alignItems: 'center', gap: 12, borderBottom: '1px solid #f8fafc' }}>
+            <div style={{
+              width: 36, height: 36, borderRadius: '50%', background: '#e2e8f0',
+              display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#475569', fontWeight: 700, fontSize: 14,
+            }}>
+              {ticket.email[0].toUpperCase()}
+            </div>
+            <div>
+              <div style={{ fontSize: 13, fontWeight: 600, color: '#0f172a' }}>{ticket.email}</div>
+              <div style={{ fontSize: 10, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Original Requester</div>
+            </div>
+          </div>
+          <div style={{ padding: 24, fontSize: 14, color: '#475569', lineHeight: 1.7, whiteSpace: 'pre-wrap' }}>
+            {ticket.description}
+          </div>
+          {ticket.system && (
+            <div style={{ padding: '0 24px 24px' }}>
+              <div style={{ fontSize: 10, fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', marginBottom: 6 }}>System / Asset</div>
+              <span style={{ fontSize: 12, fontWeight: 600, color: '#475569', background: '#f8fafc', border: '1px solid #f1f5f9', padding: '4px 10px', borderRadius: 6, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                <Activity size={12} style={{ color: '#3b82f6' }} /> {ticket.system}
+              </span>
+            </div>
+          )}
         </div>
 
-        {/* Agent Activity Thread */}
-        <h3 className="text-xl font-bold mt-4 flex items-center gap-2">
-           <MessageSquare size={20} className="text-secondary" /> Activity Thread
-        </h3>
-        
-        {(!ticket.notes || ticket.notes.length === 0) ? (
-           <div className="text-center p-8 border border-dashed border-glass-border rounded-lg text-text-muted italic">
-             No responses yet. Be the first to help!
-           </div>
-        ) : (
-           <div className="flex flex-col gap-4">
+        {/* Conversation Thread */}
+        <div>
+          <h3 style={{ fontSize: 13, fontWeight: 700, color: '#0f172a', marginBottom: 20, display: 'flex', alignItems: 'center', gap: 8 }}>
+            <MessageSquare size={15} style={{ color: '#3b82f6' }} /> Conversation
+          </h3>
+          
+          {(!ticket.notes || ticket.notes.length === 0) ? (
+            <div style={{ textAlign: 'center', padding: 48, border: '1px dashed #e2e8f0', borderRadius: 12, background: '#fafbfc' }}>
+              <MessageSquare size={32} style={{ color: '#e2e8f0', margin: '0 auto 8px' }} />
+              <p style={{ fontSize: 13, color: '#94a3b8' }}>No responses yet. Waiting for agent reply...</p>
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
               {ticket.notes.map((note, idx) => {
-                 const isAi = note.sender === 'Helpdesk AI';
-                 return (
-                 <div key={idx} className={`glass-panel p-5 border-l-4 ${isAi ? 'border-l-primary bg-primary/5' : 'border-l-secondary'}`}>
-                    <div className="flex items-center gap-3 mb-3">
-                       <div className={`w-8 h-8 rounded-full flex items-center justify-center ml-[-12px] bg-bg-dark border border-glass-border ${isAi ? 'bg-primary/20 text-primary' : 'bg-secondary/20 text-secondary'}`}>
-                          {isAi ? <Sparkles size={14} /> : <User size={14} />}
-                       </div>
-                       <div>
-                          <div className={`font-medium text-sm ${isAi ? 'text-primary' : 'text-secondary'}`}>
-                             {note.sender} {isAi && <span className="text-[10px] bg-primary/20 text-primary px-2 py-0.5 rounded-full ml-2">Automated</span>}
-                          </div>
-                          <div className="text-xs text-text-muted">{new Date(note.time).toLocaleString()}</div>
-                       </div>
+                const isAi = note.sender === 'Helpdesk AI';
+                return (
+                  <div key={idx} style={{
+                    display: 'flex', gap: 12, alignItems: 'flex-start',
+                  }}>
+                    <div style={{
+                      width: 36, height: 36, borderRadius: '50%', flexShrink: 0,
+                      background: isAi ? '#3b82f6' : '#e2e8f0',
+                      color: isAi ? '#fff' : '#475569',
+                      display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    }}>
+                      {isAi ? <Sparkles size={16} /> : <User size={16} />}
                     </div>
-                    <p className="text-text-light whitespace-pre-wrap">{note.message}</p>
-                 </div>
-                 );
+                    <div style={{
+                      flex: 1, borderRadius: 12, padding: 16,
+                      background: isAi ? '#eff6ff' : '#fff',
+                      border: `1px solid ${isAi ? '#dbeafe' : '#f1f5f9'}`,
+                    }}>
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                          <span style={{ fontSize: 13, fontWeight: 600, color: isAi ? '#1e40af' : '#0f172a' }}>{note.sender}</span>
+                          {isAi && <span style={{ fontSize: 9, fontWeight: 700, background: '#3b82f6', color: '#fff', padding: '2px 6px', borderRadius: 4, textTransform: 'uppercase' }}>AI</span>}
+                        </div>
+                        <span style={{ fontSize: 10, color: '#94a3b8' }}>{new Date(note.time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                      </div>
+                      <p style={{ fontSize: 13, color: isAi ? '#1e40af' : '#475569', lineHeight: 1.6 }}>{note.message}</p>
+                    </div>
+                  </div>
+                );
               })}
-           </div>
-        )}
+            </div>
+          )}
+        </div>
 
-        {/* Reply Tool */}
-        <div className="glass-panel p-6 mt-2 relative">
-           {ticket.status === 'Resolved' && (
-              <div className="absolute inset-0 bg-bg-darker/80 backdrop-blur-sm z-10 flex flex-col items-center justify-center rounded-xl p-6 text-center">
-                 <CheckCircle className="text-success mb-2" size={32} />
-                 <h3 className="text-xl font-medium text-success mb-2">Ticket is Resolved</h3>
-                 <p className="text-text-muted text-sm max-w-sm">
-                   Interaction is locked. Please change the status back to 'Open' or 'In Progress' to add more notes.
-                 </p>
-              </div>
-           )}
-           <form onSubmit={handleAddNote}>
-              <div className="input-group mb-0">
-                 <textarea 
-                    className="input-field min-h-[100px]" 
-                    placeholder=" "
-                    value={noteText}
-                    onChange={(e) => setNoteText(e.target.value)}
-                 />
-                 <label className="input-label">Type your response or update...</label>
-              </div>
-              <div className="flex justify-end mt-4">
-                 <button 
-                    type="submit" 
-                    className="btn btn-primary"
-                    disabled={isSubmitting || !noteText.trim()}
-                 >
-                    {isSubmitting ? <Activity className="animate-spin" size={18} /> : <Send size={18} />}
-                    Post Update
-                 </button>
-              </div>
-           </form>
+        {/* Reply Box */}
+        <div style={{ position: 'relative' }}>
+          {ticket.status === 'Resolved' && (
+            <div style={{
+              position: 'absolute', inset: -8, background: 'rgba(255,255,255,0.85)', zIndex: 10,
+              display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
+              borderRadius: 16, border: '1px dashed #e2e8f0',
+            }}>
+              <CheckCircle2 size={28} style={{ color: '#059669', marginBottom: 8 }} />
+              <p style={{ fontSize: 15, fontWeight: 700, color: '#0f172a' }}>Ticket Resolved</p>
+              <p style={{ fontSize: 12, color: '#94a3b8', marginTop: 4 }}>This thread is now closed.</p>
+            </div>
+          )}
+          <form onSubmit={handleAddNote} style={{
+            background: '#fff', borderRadius: 12, padding: 20,
+            border: '1px solid #f1f5f9', boxShadow: '0 2px 8px rgba(0,0,0,0.04)',
+          }}>
+            <textarea
+              className="form-input"
+              style={{ border: 'none', padding: 0, minHeight: 100, resize: 'vertical', fontSize: 14 }}
+              placeholder="Type your reply..."
+              value={noteText}
+              onChange={(e) => setNoteText(e.target.value)}
+            />
+            <div style={{ display: 'flex', justifyContent: 'flex-end', paddingTop: 12, borderTop: '1px solid #f8fafc', marginTop: 12 }}>
+              <button type="submit" className="btn btn-primary" disabled={isSubmitting || !noteText.trim()}>
+                {isSubmitting ? <Activity className="animate-spin" size={16} /> : <Send size={16} />}
+                Send Reply
+              </button>
+            </div>
+          </form>
         </div>
       </div>
 
-      {/* Right Column: Metadata & Controls */}
-      <div className="flex flex-col gap-6">
-         <div className="glass-panel p-6 sticky top-6">
-            <h3 className="font-semibold text-lg border-b border-glass-border pb-3 mb-4">Ticket Controls</h3>
-            
-            <div className="mb-6">
-               <label className="block text-xs text-text-muted uppercase tracking-wider font-semibold mb-2">Current Status</label>
-               <select 
-                 className={`w-full bg-bg-darker border rounded-lg py-3 px-4 text-sm font-medium focus:outline-none transition appearance-none ${getStatusBadge(ticket.status)} ${currentUser?.role === 'user' ? 'opacity-70 cursor-not-allowed' : ''}`}
-                 value={ticket.status}
-                 onChange={handleStatusChange}
-                 disabled={currentUser?.role === 'user'}
-               >
-                 <option value="Open">Open</option>
-                 <option value="In Progress">In Progress</option>
-                 <option value="Resolved">Resolved</option>
-               </select>
-               {currentUser?.role === 'admin' ? (
-                 <div className="text-[10px] items-center text-text-muted mt-2 flex gap-1">
-                   <Activity size={12}/> Changes apply immediately
-                 </div>
-               ) : (
-                 <div className="text-[10px] text-text-muted mt-2 italic">
-                   Only IT Agents can alter status.
-                 </div>
-               )}
-            </div>
+      {/* Right: Metadata */}
+      <div style={{ width: 280, flexShrink: 0, position: 'sticky', top: 80 }}>
+        <div style={{
+          background: '#fff', borderRadius: 12, padding: 24,
+          border: '1px solid #f1f5f9', boxShadow: '0 1px 4px rgba(0,0,0,0.04)',
+        }}>
+          <h3 style={{ fontSize: 12, fontWeight: 700, color: '#0f172a', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 20, paddingBottom: 12, borderBottom: '1px solid #f8fafc' }}>
+            Ticket Details
+          </h3>
 
-            <div className="space-y-4">
-               <div>
-                  <div className="text-xs text-text-muted mb-1">Priority</div>
-                  <span className={`text-xs px-2 py-1 border rounded-md font-semibold ${getPriorityBadge(ticket.priority)}`}>
-                     {ticket.priority}
-                  </span>
-               </div>
-               
-               <div>
-                  <div className="text-xs text-text-muted mb-1">AI Assessed Category</div>
-                  <span className="text-sm bg-bg-darker border border-glass-border px-3 py-1 rounded text-text-light">
-                     {ticket.category}
-                  </span>
-               </div>
-               
-               <div>
-                  <div className="text-xs text-text-muted mb-1">Department</div>
-                  <div className="text-sm font-medium">{ticket.department}</div>
-               </div>
+          {/* Status Control */}
+          <div style={{ marginBottom: 24 }}>
+            <label style={{ fontSize: 11, fontWeight: 600, color: '#94a3b8', display: 'block', marginBottom: 6, textTransform: 'uppercase', letterSpacing: '0.04em' }}>Status</label>
+            <select
+              className="form-input"
+              style={{ fontWeight: 600, cursor: currentUser?.role === 'user' ? 'not-allowed' : 'pointer' }}
+              value={ticket.status}
+              onChange={handleStatusChange}
+              disabled={currentUser?.role === 'user'}
+            >
+              <option value="Open">Open</option>
+              <option value="In Progress">Working</option>
+              <option value="Resolved">Resolved</option>
+            </select>
+            {currentUser?.role === 'user' && (
+              <p style={{ fontSize: 10, color: '#94a3b8', marginTop: 6, fontStyle: 'italic' }}>Read-only for employees</p>
+            )}
+          </div>
+
+          {/* Priority */}
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+            <span style={{ fontSize: 11, fontWeight: 600, color: '#94a3b8', textTransform: 'uppercase' }}>Priority</span>
+            <span className={`badge ${getPriorityBadge(ticket.priority)}`}>{ticket.priority}</span>
+          </div>
+
+          {/* Category */}
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24 }}>
+            <span style={{ fontSize: 11, fontWeight: 600, color: '#94a3b8', textTransform: 'uppercase' }}>Category</span>
+            <span style={{ fontSize: 11, fontWeight: 600, color: '#3b82f6', background: '#eff6ff', padding: '3px 10px', borderRadius: 4 }}>{ticket.category}</span>
+          </div>
+
+          {/* Requester */}
+          <div style={{ paddingTop: 16, borderTop: '1px solid #f8fafc' }}>
+            <div style={{ fontSize: 10, fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 10 }}>Requester</div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, background: '#fafbfc', padding: 12, borderRadius: 8
+            }}>
+              <div style={{
+                width: 32, height: 32, borderRadius: 8, background: '#dbeafe', color: '#2563eb',
+                display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, fontWeight: 700,
+              }}>
+                {ticket.email[0]?.toUpperCase()}
+              </div>
+              <div style={{ overflow: 'hidden' }}>
+                <div style={{ fontSize: 13, fontWeight: 600, color: '#0f172a' }}>{ticket.email}</div>
+                <div style={{ fontSize: 10, color: '#94a3b8' }}>{ticket.department}</div>
+              </div>
             </div>
-         </div>
+          </div>
+        </div>
       </div>
-
     </div>
   );
 };

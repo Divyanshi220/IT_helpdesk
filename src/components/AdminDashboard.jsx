@@ -1,12 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getTickets } from '../utils/mockApi';
+import AnalyticsPanel from './AnalyticsPanel';
 import { 
-  Activity, CheckCircle, Clock, AlertTriangle, 
-  Search, Filter, Inbox
+  Search, ChevronRight, Loader2, Inbox, Activity
 } from 'lucide-react';
 
-const Dashboard = () => {
+const AdminDashboard = () => {
   const navigate = useNavigate();
   const [tickets, setTickets] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -28,11 +28,6 @@ const Dashboard = () => {
     fetchTickets();
   }, []);
 
-  // Compute Metrics
-  const totalOpen = tickets.filter(t => t.status === 'Open').length;
-  const highPriority = tickets.filter(t => t.priority === 'High' && t.status !== 'Resolved').length;
-  const resolved = tickets.filter(t => t.status === 'Resolved').length;
-
   const filteredTickets = tickets.filter(t => {
     const matchesSearch = t.title.toLowerCase().includes(searchTerm.toLowerCase()) || 
                           t.id.toLowerCase().includes(searchTerm.toLowerCase());
@@ -40,158 +35,132 @@ const Dashboard = () => {
     return matchesSearch && matchesStatus;
   });
 
-  const getPriorityBadge = (priority) => {
-    switch(priority) {
-      case 'High': return 'bg-error/20 text-error border-error/30';
-      case 'Medium': return 'bg-warning/20 text-warning border-warning/30';
-      default: return 'bg-success/20 text-success border-success/30';
-    }
+  const getPriorityBadge = (p) => {
+    if (p === 'High') return 'badge-red';
+    if (p === 'Medium') return 'badge-yellow';
+    return 'badge-green';
   };
 
-  const getStatusBadge = (status) => {
-    switch(status) {
-      case 'Resolved': return 'bg-success/20 text-success border-success/30';
-      case 'In Progress': return 'bg-warning/20 text-warning border-warning/30';
-      default: return 'bg-primary/20 text-primary border-primary/30';
-    }
+  const getStatusBadge = (s) => {
+    if (s === 'Resolved') return 'badge-green';
+    if (s === 'In Progress') return 'badge-blue';
+    return 'badge-gray';
   };
+
+  const statusLabel = (s) => s === 'In Progress' ? 'Working' : s;
+
+  if (isLoading) {
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: 'calc(100vh - 56px)' }}>
+        <Loader2 className="animate-spin" size={32} style={{ color: '#3b82f6', marginBottom: 12 }} />
+        <span style={{ fontSize: 13, fontWeight: 500, color: '#94a3b8' }}>Loading tickets...</span>
+      </div>
+    );
+  }
 
   return (
-    <div className="max-w-7xl mx-auto p-6 animate-fadeIn py-12">
-      <div className="mb-8 flex flex-col md:flex-row md:items-end justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-primary to-secondary">
-            IT Helpdesk Dashboard
-          </h1>
-          <p className="text-text-muted mt-2">Manage and monitor all incoming requests.</p>
+    <div style={{ maxWidth: 1100, margin: '0 auto', padding: '32px 24px' }}>
+      
+      {/* Page Header */}
+      <div style={{ marginBottom: 32 }}>
+        <h1 style={{ fontSize: 24, fontWeight: 700, color: '#0f172a', marginBottom: 4 }}>Dashboard</h1>
+        <p style={{ fontSize: 14, color: '#64748b' }}>Overview of all support tickets across the organization.</p>
+      </div>
+
+      {/* Metrics Row */}
+      <AnalyticsPanel tickets={tickets} />
+
+      {/* Tickets Section */}
+      <div style={{ marginBottom: 16, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
+        <h2 style={{ fontSize: 15, fontWeight: 700, color: '#0f172a' }}>All Tickets</h2>
+        
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <div style={{ position: 'relative' }}>
+            <Search size={15} style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
+            <input
+              type="text"
+              placeholder="Search tickets..."
+              value={searchTerm}
+              onChange={e => setSearchTerm(e.target.value)}
+              style={{
+                width: 240, padding: '8px 12px 8px 34px', fontSize: 13,
+                border: '1px solid #e2e8f0', borderRadius: 8,
+                outline: 'none', fontFamily: 'inherit', background: '#fff',
+                transition: 'border-color 0.15s',
+              }}
+              onFocus={e => e.target.style.borderColor = '#3b82f6'}
+              onBlur={e => e.target.style.borderColor = '#e2e8f0'}
+            />
+          </div>
+          <select
+            value={statusFilter}
+            onChange={e => setStatusFilter(e.target.value)}
+            style={{
+              padding: '8px 12px', fontSize: 13, fontWeight: 600,
+              border: '1px solid #e2e8f0', borderRadius: 8,
+              outline: 'none', fontFamily: 'inherit', background: '#fff', cursor: 'pointer',
+            }}
+          >
+            <option value="All">All Status</option>
+            <option value="Open">Open</option>
+            <option value="In Progress">Working</option>
+            <option value="Resolved">Resolved</option>
+          </select>
         </div>
       </div>
 
-      {/* Metrics Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
-        <div className="glass-panel p-6 flex flex-col gap-2">
-          <div className="flex items-center gap-2 text-text-muted mb-2">
-            <Inbox size={20} className="text-primary" /> Total Tickets
-          </div>
-          <div className="text-4xl font-bold">{tickets.length}</div>
-        </div>
-        <div className="glass-panel p-6 flex flex-col gap-2">
-          <div className="flex items-center gap-2 text-text-muted mb-2">
-            <Activity size={20} className="text-primary" /> Open Tickets
-          </div>
-          <div className="text-4xl font-bold">{totalOpen}</div>
-        </div>
-        <div className="glass-panel p-6 flex flex-col gap-2 relative overflow-hidden">
-          <div className="flex items-center gap-2 text-text-muted mb-2">
-            <AlertTriangle size={20} className="text-error" /> High Priority
-          </div>
-          <div className="text-4xl font-bold text-error">{highPriority}</div>
-          <div className="absolute -right-4 -bottom-4 opacity-5">
-            <AlertTriangle size={100} />
-          </div>
-        </div>
-        <div className="glass-panel p-6 flex flex-col gap-2">
-          <div className="flex items-center gap-2 text-text-muted mb-2">
-            <CheckCircle size={20} className="text-success" /> Resolved
-          </div>
-          <div className="text-4xl font-bold text-success">{resolved}</div>
-        </div>
-      </div>
-
-      {/* Controls */}
-      <div className="glass-panel p-4 mb-6 flex flex-col md:flex-row gap-4 justify-between items-center bg-opacity-40">
-        <div className="relative w-full md:w-96">
-          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-text-muted" size={18} />
-          <input 
-            type="text" 
-            placeholder="Search tickets by ID or Title..." 
-            className="w-full bg-bg-darker border border-glass-border rounded-lg py-2 pl-10 pr-4 text-text-light focus:outline-none focus:border-primary transition"
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-          />
-        </div>
-        <div className="flex gap-4 w-full md:w-auto">
-          <div className="flex items-center gap-2 w-full md:w-auto">
-            <Filter size={18} className="text-text-muted" />
-            <select 
-              className="w-full md:w-48 bg-bg-darker border border-glass-border rounded-lg py-2 px-3 text-text-light focus:outline-none focus:border-primary transition appearance-none"
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-            >
-              <option value="All">All Statuses</option>
-              <option value="Open">Open</option>
-              <option value="In Progress">In Progress</option>
-              <option value="Resolved">Resolved</option>
-            </select>
-          </div>
-        </div>
-      </div>
-
-      {/* Data Table */}
-      <div className="glass-panel overflow-x-auto">
-        {isLoading ? (
-          <div className="p-12 flex justify-center text-primary">
-            <Activity className="animate-spin" size={32} />
-          </div>
-        ) : filteredTickets.length === 0 ? (
-          <div className="p-12 text-center text-text-muted">
-            <Inbox className="mx-auto mb-4 opacity-50" size={48} />
-            <p className="text-lg">No tickets found matching your criteria.</p>
+      {/* Table */}
+      <div style={{
+        background: '#fff', borderRadius: 12, border: '1px solid #f1f5f9',
+        boxShadow: '0 1px 3px rgba(0,0,0,0.04)', overflow: 'hidden',
+      }}>
+        {filteredTickets.length === 0 ? (
+          <div style={{ padding: 64, textAlign: 'center' }}>
+            <Inbox size={40} style={{ color: '#e2e8f0', margin: '0 auto 12px' }} />
+            <p style={{ fontSize: 15, fontWeight: 600, color: '#0f172a' }}>No tickets found</p>
+            <p style={{ fontSize: 13, color: '#94a3b8', marginTop: 4 }}>Try adjusting your search or filters.</p>
           </div>
         ) : (
-          <table className="w-full text-left border-collapse">
+          <table className="data-table">
             <thead>
-              <tr className="border-b border-glass-border bg-bg-darker/50">
-                <th className="p-4 font-medium text-text-muted">Ticket ID</th>
-                <th className="p-4 font-medium text-text-muted">Subject</th>
-                <th className="p-4 font-medium text-text-muted">Requester</th>
-                <th className="p-4 font-medium text-text-muted">Category</th>
-                <th className="p-4 font-medium text-text-muted">Priority</th>
-                <th className="p-4 font-medium text-text-muted">Status</th>
-                <th className="p-4 font-medium text-text-muted">Created</th>
+              <tr>
+                <th>ID</th>
+                <th>Subject</th>
+                <th>Requester</th>
+                <th>Category</th>
+                <th>Status</th>
+                <th>Priority</th>
+                <th style={{ width: 40 }}></th>
               </tr>
             </thead>
             <tbody>
-              {filteredTickets.map((ticket) => (
-                <tr 
-                  key={ticket.id} 
-                  className="border-b border-glass-border/50 hover:bg-white/5 transition group cursor-pointer"
+              {filteredTickets.map(ticket => (
+                <tr
+                  key={ticket.id}
+                  className="clickable"
                   onClick={() => navigate(`/ticket/${ticket.id}`)}
                 >
-                  <td className="p-4">
-                    <span className="font-mono text-text-muted group-hover:text-primary transition">{ticket.id}</span>
-                  </td>
-                  <td className="p-4 font-medium truncate max-w-[250px]">{ticket.title}</td>
-                  <td className="p-4 text-text-muted text-sm">{ticket.email}</td>
-                  <td className="p-4">
-                    <span className="text-sm bg-bg-dark border border-glass-border px-2 py-1 rounded text-text-muted">
-                      {ticket.category}
-                    </span>
-                  </td>
-                  <td className="p-4">
-                    <span className={`text-xs px-2 py-1 border rounded-md font-semibold ${getPriorityBadge(ticket.priority)}`}>
-                      {ticket.priority}
-                    </span>
-                  </td>
-                  <td className="p-4">
-                    <span className={`text-xs px-2 py-1 border rounded-md font-semibold flex items-center inline-flex gap-1 ${getStatusBadge(ticket.status)}`}>
-                      {ticket.status === 'Open' && <Clock size={12} />}
-                      {ticket.status === 'Resolved' && <CheckCircle size={12} />}
-                      {ticket.status === 'In Progress' && <Activity size={12} />}
-                      {ticket.status}
-                    </span>
-                  </td>
-                  <td className="p-4 text-text-muted text-sm">
-                    {new Date(ticket.createdAt).toLocaleDateString()}
-                  </td>
+                  <td><span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 11, color: '#94a3b8', fontWeight: 600 }}>{ticket.id}</span></td>
+                  <td><span style={{ fontWeight: 600, color: '#0f172a' }}>{ticket.title}</span></td>
+                  <td><span style={{ fontSize: 12, color: '#64748b' }}>{ticket.email}</span></td>
+                  <td><span style={{ fontSize: 11, fontWeight: 600, color: '#64748b' }}>{ticket.category}</span></td>
+                  <td><span className={`badge ${getStatusBadge(ticket.status)}`}>{statusLabel(ticket.status)}</span></td>
+                  <td><span className={`badge ${getPriorityBadge(ticket.priority)}`}>{ticket.priority}</span></td>
+                  <td style={{ textAlign: 'right' }}><ChevronRight size={16} style={{ color: '#cbd5e1' }} /></td>
                 </tr>
               ))}
             </tbody>
           </table>
         )}
       </div>
+
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 4px', marginTop: 8 }}>
+        <span style={{ fontSize: 12, color: '#94a3b8', fontWeight: 500 }}>
+          Showing {filteredTickets.length} of {tickets.length} tickets
+        </span>
+      </div>
     </div>
   );
 };
 
-export default Dashboard;
+export default AdminDashboard;

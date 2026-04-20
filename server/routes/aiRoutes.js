@@ -1,8 +1,9 @@
 const express = require('express');
 const router = express.Router();
 const aiService = require('../services/aiService');
+const { protect } = require('../middleware/auth');
 
-router.post('/analyze', async (req, res) => {
+router.post('/analyze', protect, async (req, res) => {
   try {
     const { description } = req.body;
     

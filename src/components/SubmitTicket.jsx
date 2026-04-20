@@ -1,414 +1,289 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { 
-  Send, Sparkles, UploadCloud, X, CheckCircle, 
-  AlertCircle, ChevronRight, File as FileIcon 
-} from 'lucide-react';
+import React, { useState, useEffect, useCallback } from 'react';
+import { useNavigate, Link } from 'react-router-dom';
 import { submitTicket, analyzeDescription } from '../utils/mockApi';
+import { 
+  Send, AlertCircle, FileText, CheckCircle2, 
+  Sparkles, Upload, X, Loader2, Info, Lightbulb, History, ArrowRight
+} from 'lucide-react';
 
 const SubmitTicket = () => {
   const navigate = useNavigate();
   const [formData, setFormData] = useState({
-    email: '',
-    department: '',
-    system: '',
-    title: '',
-    description: '',
-    category: '',
-    priority: '',
-    justification: ''
+    email: '', department: 'Engineering', system: '',
+    title: '', description: '', category: '', priority: ''
   });
 
-  const [errors, setErrors] = useState({});
-  const [file, setFile] = useState(null);
-  const [isDragging, setIsDragging] = useState(false);
-  
-  // AI Simulation State
   const [aiSuggestions, setAiSuggestions] = useState(null);
-  const [isAnalyzing, setIsAnalyzing] = useState(false);
-  const debounceRef = useRef(null);
-
-  // Form Submission State
+  const [isAiLoading, setIsAiLoading] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [submittedTicket, setSubmittedTicket] = useState(null);
+  const [isSuccess, setIsSuccess] = useState(false);
+  const [newTicketId, setNewTicketId] = useState('');
+  const [files, setFiles] = useState([]);
+  const [errors, setErrors] = useState({});
 
-  // Handle Input Change
-  const handleChange = (e) => {
+  const isFormValid = formData.email && formData.title && formData.description.length >= 10;
+
+  const handleInputChange = (e) => {
     const { name, value } = e.target;
     setFormData(prev => ({ ...prev, [name]: value }));
-    
-    // Clear specific error on change
-    if (errors[name]) {
-      setErrors(prev => ({ ...prev, [name]: null }));
-    }
-
-    // Trigger AI analysis when description changes
-    if (name === 'description') {
-      setIsAnalyzing(true);
-      if (debounceRef.current) clearTimeout(debounceRef.current);
-      
-      debounceRef.current = setTimeout(async () => {
-        if (value.length >= 5) {
-          const suggestions = await analyzeDescription(value);
-          setAiSuggestions(suggestions);
-          if (suggestions) {
-             setFormData(prev => ({
-                ...prev, 
-                category: prev.category || suggestions.suggestedCategory,
-                priority: prev.priority || suggestions.suggestedPriority
-             }));
-          }
-        } else {
-          setAiSuggestions(null);
-        }
-        setIsAnalyzing(false);
-      }, 800);
-    }
+    if (errors[name]) setErrors(prev => ({ ...prev, [name]: '' }));
   };
 
-  // Drag and Drop Handlers
-  const handleDragOver = useCallback((e) => {
-    e.preventDefault();
-    setIsDragging(true);
+  const runAiAnalysis = useCallback(async (text) => {
+    if (text.length < 15) return;
+    setIsAiLoading(true);
+    try {
+      const result = await analyzeDescription(text);
+      if (result) {
+        setAiSuggestions(result);
+        setFormData(prev => ({ ...prev, category: result.suggestedCategory, priority: result.suggestedPriority }));
+      }
+    } catch (err) { console.error("AI Analysis failed", err); }
+    finally { setIsAiLoading(false); }
   }, []);
 
-  const handleDragLeave = useCallback((e) => {
-    e.preventDefault();
-    setIsDragging(false);
-  }, []);
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      if (formData.description) runAiAnalysis(formData.description);
+      else setAiSuggestions(null);
+    }, 1200);
+    return () => clearTimeout(timer);
+  }, [formData.description, runAiAnalysis]);
 
-  const handleDrop = useCallback((e) => {
-    e.preventDefault();
-    setIsDragging(false);
-    
-    if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-      validateAndSetFile(e.dataTransfer.files[0]);
-    }
-  }, []);
-
-  const handleFileChange = (e) => {
-    if (e.target.files && e.target.files.length > 0) {
-      validateAndSetFile(e.target.files[0]);
-    }
-  };
-
-  const validateAndSetFile = (selectedFile) => {
-    const validTypes = ['image/jpeg', 'image/png', 'application/pdf'];
-    if (!validTypes.includes(selectedFile.type)) {
-      setErrors(prev => ({ ...prev, file: 'Only JPG, PNG or PDF files are allowed.' }));
-      return;
-    }
-    
-    if (selectedFile.size > 5 * 1024 * 1024) { // 5MB
-      setErrors(prev => ({ ...prev, file: 'File must be under 5MB.' }));
-      return;
-    }
-
-    setErrors(prev => ({ ...prev, file: null }));
-    setFile(selectedFile);
-  };
-
-  // Validation
-  const validateForm = () => {
-    const newErrors = {};
-    if (!formData.email.includes('@')) newErrors.email = "Valid email is required";
-    if (formData.title.length < 5) newErrors.title = "Title must be at least 5 characters";
-    if (formData.description.length < 10) newErrors.description = "Please describe the issue in more detail";
-    if (!formData.department) newErrors.department = "Department is required";
-    if (!formData.category) newErrors.category = "Category is required";
-
-    setErrors(newErrors);
-    return Object.keys(newErrors).length === 0;
-  };
-
-  // Form Submission
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!validateForm()) return;
-
+    if (!isFormValid) return;
     setIsSubmitting(true);
     try {
-      const response = await submitTicket({ ...formData, file });
-      setSubmittedTicket(response.data);
-    } catch (error) {
-      setErrors(prev => ({ ...prev, submit: error.message }));
-    } finally {
-      setIsSubmitting(false);
-    }
+      const response = await submitTicket(formData);
+      setNewTicketId(response.ticketId);
+      setIsSuccess(true);
+    } catch (err) {
+      setErrors({ global: "Failed to submit. Check your connection." });
+    } finally { setIsSubmitting(false); }
   };
 
-  // Success Screen
-  if (submittedTicket) {
+  const handleFileChange = (e) => {
+    const newFiles = Array.from(e.target.files).filter(f => {
+       return ['image/png', 'image/jpeg', 'application/pdf'].includes(f.type) && f.size <= 5 * 1024 * 1024;
+    });
+    setFiles(prev => [...prev, ...newFiles]);
+  };
+
+  const removeFile = (index) => setFiles(prev => prev.filter((_, i) => i !== index));
+
+  if (isSuccess) {
     return (
-      <div className="min-h-screen flex items-center justify-center p-6">
-        <div className="glass-panel max-w-lg w-full p-8 text-center animate-fadeIn">
-          <div className="inline-flex items-center justify-center w-20 h-20 rounded-full bg-success/20 text-success mb-6">
-            <CheckCircle size={40} />
-          </div>
-          <h2 className="text-3xl font-bold mb-2">Ticket Created Successfully 🎉</h2>
-          <p className="text-text-muted mb-6">We've received your request and our automated systems have categorized it. Our agents will assist you shortly.</p>
-          
-          <div className="bg-bg-darker/50 border border-glass-border rounded-lg p-6 mb-8 text-left">
-            <div className="text-sm text-text-muted mb-1">Ticket ID</div>
-            <div className="text-2xl font-mono text-primary mb-4">{submittedTicket.id}</div>
-            
-            <div className="text-sm text-text-muted mb-1">Title</div>
-            <div className="font-medium text-text-light mb-4">{submittedTicket.title}</div>
-            
-            <div className="flex gap-4">
-               <div>
-                  <div className="text-sm text-text-muted mb-1">Status</div>
-                  <div className="inline-flex items-center px-2 py-1 rounded bg-secondary/20 text-secondary text-sm font-medium">
-                     {submittedTicket.status}
-                  </div>
-               </div>
-               <div>
-                  <div className="text-sm text-text-muted mb-1">Priority</div>
-                  <div className={`inline-flex items-center px-2 py-1 rounded text-sm font-medium ${
-                     submittedTicket.priority === 'High' ? 'bg-error/20 text-error' : 
-                     submittedTicket.priority === 'Medium' ? 'bg-warning/20 text-warning' : 
-                     'bg-success/20 text-success'
-                  }`}>
-                     {submittedTicket.priority || 'Low'}
-                  </div>
-               </div>
-            </div>
-          </div>
-          
-          <div className="flex gap-4">
-            <button className="btn btn-primary flex-1" onClick={() => setSubmittedTicket(null)}>
-              Create Another
-            </button>
-            <button 
-              className="btn bg-bg-darker hover:bg-glass-bg border border-glass-border flex-1"
-              onClick={() => navigate('/dashboard')}
-            >
-              View Tickets
-            </button>
-          </div>
+      <div style={{ maxWidth: 480, margin: '0 auto', padding: '80px 24px', textAlign: 'center' }} className="animate-fadeIn">
+        <div style={{
+          width: 72, height: 72, borderRadius: '50%', background: '#d1fae5', color: '#059669',
+          display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 24px',
+        }}>
+          <CheckCircle2 size={36} />
+        </div>
+        <h1 style={{ fontSize: 24, fontWeight: 700, color: '#0f172a', marginBottom: 8 }}>Request Received</h1>
+        <p style={{ fontSize: 14, color: '#64748b', marginBottom: 8 }}>Your issue has been logged under reference</p>
+        <div style={{
+          display: 'inline-block', background: '#f8fafc', border: '1px solid #f1f5f9',
+          borderRadius: 8, padding: '8px 16px', fontFamily: "'JetBrains Mono', monospace",
+          fontSize: 14, fontWeight: 700, color: '#0f172a', marginBottom: 32,
+        }}>
+          {newTicketId}
+        </div>
+        <div style={{ display: 'flex', gap: 12, justifyContent: 'center' }}>
+          <button onClick={() => navigate('/dashboard')} className="btn btn-primary">View My Tickets</button>
+          <button onClick={() => { setIsSuccess(false); setFormData({...formData, title: '', description: ''}); setFiles([]); }}
+            style={{
+              padding: '10px 18px', borderRadius: 6, fontWeight: 500, cursor: 'pointer',
+              background: '#fff', border: '1px solid #e2e8f0', color: '#475569',
+              fontFamily: 'inherit', fontSize: 14,
+            }}
+          >Submit Another</button>
         </div>
       </div>
     );
   }
 
-  // Form Screen
   return (
-    <div className="min-h-screen flex items-center justify-center p-6 py-12">
-      <div className="max-w-4xl w-full grid md:grid-cols-[1fr_350px] gap-8">
+    <div style={{ maxWidth: 960, margin: '0 auto', padding: '32px 24px' }}>
+      <div style={{ display: 'flex', gap: 40, alignItems: 'flex-start' }}>
         
-        {/* Main Form Panel */}
-        <div className="glass-panel p-8 animate-fadeIn">
-          <div className="mb-8">
-            <h1 className="text-3xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-primary to-secondary">
-              Submit a Ticket
-            </h1>
-            <p className="text-text-muted mt-2">Our AI system will analyze your issue for faster routing.</p>
+        {/* Main Form */}
+        <div style={{ flex: 1 }} className="animate-fadeIn">
+          <div style={{ marginBottom: 32 }}>
+            <h1 style={{ fontSize: 24, fontWeight: 700, color: '#0f172a', marginBottom: 4 }}>Create Support Request</h1>
+            <p style={{ fontSize: 14, color: '#64748b' }}>Our AI will automatically categorize and route your ticket.</p>
           </div>
 
           <form onSubmit={handleSubmit}>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-               <div className="input-group">
-                 <input 
-                   type="email" name="email" id="email"
-                   className={`input-field ${errors.email ? 'error' : ''}`}
-                   placeholder=" "
-                   value={formData.email} onChange={handleChange}
-                 />
-                 <label htmlFor="email" className="input-label">User Email / ID</label>
-                 {errors.email && <span className="error-text"><AlertCircle size={14} /> {errors.email}</span>}
-               </div>
-
-               <div className="input-group">
-                 <select 
-                   name="department" id="department"
-                   className={`input-field ${errors.department ? 'error' : ''}`}
-                   value={formData.department} onChange={handleChange}
-                 >
-                   <option value="" disabled hidden></option>
-                   <option value="IT">IT</option>
-                   <option value="HR">HR</option>
-                   <option value="Finance">Finance</option>
-                   <option value="Engineering">Engineering</option>
-                 </select>
-                 <label htmlFor="department" className="input-label">Department</label>
-                 {errors.department && <span className="error-text"><AlertCircle size={14} /> {errors.department}</span>}
-               </div>
-            </div>
-
-            <div className="input-group">
-              <input 
-                type="text" name="system" id="system"
-                className="input-field" placeholder=" "
-                value={formData.system} onChange={handleChange}
-              />
-              <label htmlFor="system" className="input-label">System or Device Affected (Optional)</label>
-            </div>
-
-            <div className="input-group mt-6">
-              <input 
-                type="text" name="title" id="title"
-                className={`input-field ${errors.title ? 'error' : ''}`}
-                placeholder=" "
-                value={formData.title} onChange={handleChange}
-              />
-              <label htmlFor="title" className="input-label">Issue Title</label>
-              {errors.title && <span className="error-text"><AlertCircle size={14} /> {errors.title}</span>}
-            </div>
-
-            <div className="input-group">
-              <textarea 
-                name="description" id="description"
-                className={`input-field ${errors.description ? 'error' : ''}`}
-                placeholder=" "
-                value={formData.description} onChange={handleChange}
-              />
-              <label htmlFor="description" className="input-label">Describe your issue in detail</label>
-              <div className="flex justify-between items-center mt-1">
-                 {errors.description ? (
-                   <span className="error-text"><AlertCircle size={14} /> {errors.description}</span>
-                 ) : <span></span>}
-                 <span className="text-xs text-text-muted">{formData.description.length} chars</span>
+            
+            {/* Section 1 */}
+            <section style={{ marginBottom: 32 }}>
+              <h3 className="section-header">1. Basic Information</h3>
+              
+              <div className="form-group">
+                <label className="form-label">Subject</label>
+                <input type="text" name="title" className="form-input" value={formData.title} onChange={handleInputChange} placeholder="Short summary of what's wrong" />
+                <div className="helper-text">Keep it brief and descriptive.</div>
               </div>
-            </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-6">
-               <div className="input-group">
-                 <select 
-                   name="category" id="category"
-                   className={`input-field ${errors.category ? 'error' : ''}`}
-                   value={formData.category} onChange={handleChange}
-                 >
-                   <option value="" disabled hidden></option>
-                   <option value="Hardware">Hardware</option>
-                   <option value="Software">Software</option>
-                   <option value="Network">Network</option>
-                   <option value="Access">Access & Security</option>
-                 </select>
-                 <label htmlFor="category" className="input-label">Category</label>
-                 {errors.category && <span className="error-text"><AlertCircle size={14} /> {errors.category}</span>}
-               </div>
+              <div className="form-group">
+                <label className="form-label" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  Description
+                  <span style={{ fontSize: 10, fontWeight: 700, color: formData.description.length < 10 ? '#ef4444' : '#94a3b8' }}>
+                    {formData.description.length} chars
+                  </span>
+                </label>
+                <textarea name="description" className="form-input" value={formData.description} onChange={handleInputChange} placeholder="Steps to reproduce, error codes, what you expected..." />
+                
+                {/* AI Inline Feedback */}
+                <div style={{ marginTop: 12, minHeight: 32 }}>
+                  {isAiLoading ? (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: '#3b82f6', fontWeight: 500 }}>
+                      <Loader2 size={12} className="animate-spin" /> Analyzing your description...
+                    </div>
+                  ) : aiSuggestions ? (
+                    <div style={{
+                      background: '#eff6ff', border: '1px solid #dbeafe', borderRadius: 8,
+                      padding: 12, display: 'flex', alignItems: 'flex-start', gap: 10,
+                    }} className="animate-fadeIn">
+                      <Sparkles size={14} style={{ color: '#3b82f6', marginTop: 2, flexShrink: 0 }} />
+                      <div style={{ fontSize: 12, color: '#1e40af' }}>
+                        <strong>AI Observation:</strong> This looks like a <strong style={{ textDecoration: 'underline' }}>{aiSuggestions.suggestedCategory}</strong> issue.
+                        We've pre-selected the category and priority below.
+                      </div>
+                    </div>
+                  ) : formData.description.length > 5 && (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, color: '#94a3b8' }}>
+                      <Info size={12} /> AI insights will appear as you describe the problem.
+                    </div>
+                  )}
+                </div>
+              </div>
+            </section>
 
-               <div className="input-group">
-                 <select 
-                   name="priority" id="priority"
-                   className="input-field"
-                   value={formData.priority} onChange={handleChange}
-                 >
-                   <option value="" disabled hidden></option>
-                   <option value="Low">Low</option>
-                   <option value="Medium">Medium</option>
-                   <option value="High">High</option>
-                 </select>
-                 <label htmlFor="priority" className="input-label">Expected Priority (Optional)</label>
-               </div>
-            </div>
+            {/* Section 2 */}
+            <section style={{ marginBottom: 32 }}>
+              <h3 className="section-header">2. Details</h3>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20 }}>
+                <div className="form-group">
+                  <label className="form-label">Work Email</label>
+                  <input type="email" name="email" className="form-input" value={formData.email} onChange={handleInputChange} placeholder="you@company.com" />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Department</label>
+                  <select name="department" className="form-input" value={formData.department} onChange={handleInputChange}>
+                    <option value="Engineering">Engineering</option>
+                    <option value="Marketing">Marketing</option>
+                    <option value="Sales">Sales</option>
+                    <option value="HR">HR</option>
+                    <option value="Finance">Finance</option>
+                  </select>
+                </div>
+                <div className="form-group">
+                  <label className="form-label">System / Asset (Optional)</label>
+                  <input type="text" name="system" className="form-input" value={formData.system} onChange={handleInputChange} placeholder="e.g. Laptop-ID-1234" />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Urgency Level</label>
+                  <select name="priority" className="form-input" value={formData.priority} onChange={handleInputChange}>
+                    <option value="">Select Urgency</option>
+                    <option value="Low">Low - Question</option>
+                    <option value="Medium">Medium - Standard</option>
+                    <option value="High">High - Critical</option>
+                  </select>
+                </div>
+              </div>
+            </section>
 
-            <div className="mb-8">
-               <label className="block text-sm text-text-muted mb-2 font-medium">Attachments</label>
-               <div 
-                 className={`drop-zone ${isDragging ? 'active' : ''}`}
-                 onDragOver={handleDragOver}
-                 onDragLeave={handleDragLeave}
-                 onDrop={handleDrop}
-                 onClick={() => document.getElementById('file-upload').click()}
-               >
-                 <UploadCloud className="mx-auto text-primary mb-2" size={32} />
-                 <p className="text-sm text-text-light font-medium">Click or drag file to this area to upload</p>
-                 <p className="text-xs text-text-muted mt-1">Support for PNG, JPG, or PDF (Max 5MB)</p>
-                 <input 
-                   id="file-upload" type="file" className="hidden"
-                   onChange={handleFileChange} accept=".png,.jpg,.jpeg,.pdf"
-                 />
-               </div>
-               {errors.file && <span className="error-text mt-2"><AlertCircle size={14} /> {errors.file}</span>}
-               
-               {file && (
-                  <div className="file-preview">
-                     <div className="flex items-center gap-3">
-                        <FileIcon className="text-secondary" size={20} />
-                        <div className="text-sm">
-                           <div className="font-medium truncate max-w-[200px]">{file.name}</div>
-                           <div className="text-text-muted text-xs">{(file.size / 1024 / 1024).toFixed(2)} MB</div>
-                        </div>
-                     </div>
-                     <button type="button" onClick={() => setFile(null)} className="text-text-muted hover:text-error transition">
-                        <X size={18} />
-                     </button>
-                  </div>
-               )}
-            </div>
+            {/* Section 3 */}
+            <section style={{ marginBottom: 32 }}>
+              <h3 className="section-header">3. Attachments</h3>
+              <div className="drop-zone" onClick={() => document.getElementById('fileInput').click()}>
+                <Upload size={20} style={{ color: '#94a3b8', margin: '0 auto 8px', display: 'block' }} />
+                <p style={{ fontSize: 14, fontWeight: 600, color: '#475569' }}>Drop files or click to browse</p>
+                <p style={{ fontSize: 11, color: '#94a3b8', marginTop: 4 }}>Accepts PNG, JPG, PDF (Max 5MB)</p>
+                <input type="file" id="fileInput" style={{ display: 'none' }} multiple onChange={handleFileChange} />
+              </div>
+              
+              {files.length > 0 && (
+                <div style={{ marginTop: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  {files.map((file, idx) => (
+                    <div key={idx} className="file-preview" style={{ marginTop: 0 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, overflow: 'hidden' }}>
+                        <FileText size={14} style={{ color: '#94a3b8', flexShrink: 0 }} />
+                        <span style={{ fontSize: 12, color: '#475569', fontWeight: 500 }}>{file.name}</span>
+                        <span style={{ fontSize: 10, color: '#94a3b8' }}>{(file.size / 1024).toFixed(0)}KB</span>
+                      </div>
+                      <button type="button" onClick={() => removeFile(idx)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#94a3b8', padding: 2 }}>
+                        <X size={14} />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
 
-            {errors.submit && (
-               <div className="p-3 mb-6 rounded bg-error/10 border border-error/20 text-error text-sm flex items-center gap-2">
-                  <AlertCircle size={16} /> {errors.submit}
-               </div>
+            {errors.global && (
+              <div style={{
+                background: '#fef2f2', border: '1px solid #fecaca', padding: 14, borderRadius: 8,
+                display: 'flex', alignItems: 'center', gap: 10, color: '#dc2626', fontSize: 13, fontWeight: 500, marginBottom: 16,
+              }}>
+                <AlertCircle size={16} /> {errors.global}
+              </div>
             )}
 
-            <button 
-              type="submit" 
-              className="btn btn-primary w-full py-4 text-lg mt-4"
-              disabled={isSubmitting || Object.keys(errors).some(k => errors[k])}
+            <button
+              type="submit"
+              className="btn btn-primary"
+              disabled={isSubmitting || !isFormValid}
+              style={{ width: '100%', padding: '14px 18px', fontSize: 15, borderRadius: 10 }}
             >
               {isSubmitting ? (
-                 <><Sparkles className="animate-spin" size={20} /> Submitting Ticket...</>
+                <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}><Loader2 className="animate-spin" size={18} /> Submitting...</span>
               ) : (
-                 <>Submit Ticket <Send size={20} /></>
-               )}
+                <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}><Send size={16} /> Send Ticket</span>
+              )}
             </button>
+            {!isFormValid && formData.description.length > 0 && formData.description.length < 10 && (
+              <p style={{ textAlign: 'center', fontSize: 11, color: '#ef4444', marginTop: 8, fontWeight: 500 }}>Description must be at least 10 characters.</p>
+            )}
           </form>
         </div>
 
-        {/* AI Sidebar Panel */}
-        <div className="flex flex-col gap-6">
-          <div className="glass-panel p-6 h-fit sticky top-6">
-            <div className="flex items-center gap-2 mb-4">
-              <Sparkles className="text-secondary" size={20} />
-              <h3 className="font-semibold text-lg">AI Assistant</h3>
+        {/* Sidebar */}
+        <div style={{ width: 260, flexShrink: 0 }}>
+          <div style={{
+            background: '#fff', border: '1px solid #f1f5f9', borderRadius: 12,
+            padding: 20, marginBottom: 16, boxShadow: '0 1px 3px rgba(0,0,0,0.04)',
+          }}>
+            <h3 style={{ fontSize: 11, fontWeight: 700, color: '#0f172a', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 16, display: 'flex', alignItems: 'center', gap: 6 }}>
+              <Lightbulb size={13} style={{ color: '#f59e0b' }} /> Pro Tips
+            </h3>
+            <div style={{ marginBottom: 14 }}>
+              <div style={{ fontSize: 12, fontWeight: 600, color: '#334155', marginBottom: 4 }}>Be Specific</div>
+              <p style={{ fontSize: 11, color: '#64748b', lineHeight: 1.5 }}>Mentioning the specific app or error code helps our AI route your ticket faster.</p>
             </div>
-            
-            <p className="text-sm text-text-muted mb-6">
-              I'm actively analyzing your issue to help route your ticket appropriately.
-            </p>
-
-            <div className="space-y-4">
-               {/* Analysis State Indicator */}
-               <div className="p-4 rounded-lg bg-bg-darker border border-glass-border">
-                  <div className="text-xs text-text-muted uppercase tracking-wider mb-2 font-semibold">Live Analysis</div>
-                  {isAnalyzing ? (
-                     <div className="flex items-center gap-2 text-primary text-sm animate-pulse">
-                        <Sparkles size={14} /> Processing description...
-                     </div>
-                  ) : aiSuggestions ? (
-                     <div className="space-y-3">
-                        <div className="flex justify-between items-center text-sm">
-                           <span className="text-text-light flex items-center gap-2"><ChevronRight size={14} className="text-secondary"/> Suggested Category</span>
-                           <span className="font-medium bg-secondary/10 text-secondary px-2 py-0.5 rounded text-xs">{aiSuggestions.suggestedCategory}</span>
-                        </div>
-                        <div className="flex justify-between items-center text-sm">
-                           <span className="text-text-light flex items-center gap-2"><ChevronRight size={14} className="text-error"/> Predicted Priority</span>
-                           <span className="font-medium bg-error/10 text-error px-2 py-0.5 rounded text-xs">{aiSuggestions.suggestedPriority}</span>
-                        </div>
-                        <div className="w-full bg-glass-bg rounded-full h-1.5 mt-2">
-                           <div className="bg-success h-1.5 rounded-full" style={{ width: `${aiSuggestions.confidenceScore * 100}%` }}></div>
-                        </div>
-                        <div className="text-right text-[10px] text-text-muted mt-1">Confidence Score: {Math.round(aiSuggestions.confidenceScore * 100)}%</div>
-                     </div>
-                  ) : (
-                     <div className="text-sm text-text-muted italic">Type at least 5 characters in description...</div>
-                  )}
-               </div>
-
-               <div className="p-4 rounded-lg bg-primary/10 border border-primary/20">
-                  <div className="flex gap-3">
-                     <AlertCircle className="text-primary shrink-0" size={18} />
-                     <p className="text-xs text-primary leading-relaxed">
-                        Tickets submitted with descriptive and precise context are resolved 40% faster.
-                     </p>
-                  </div>
-               </div>
+            <div>
+              <div style={{ fontSize: 12, fontWeight: 600, color: '#334155', marginBottom: 4 }}>Use Screenshots</div>
+              <p style={{ fontSize: 11, color: '#64748b', lineHeight: 1.5 }}>A picture is worth a thousand error logs. Attach images for UI bugs.</p>
             </div>
           </div>
+
+          <div style={{
+            background: '#fff', border: '1px solid #f1f5f9', borderRadius: 12,
+            padding: 20, boxShadow: '0 1px 3px rgba(0,0,0,0.04)',
+          }}>
+            <h3 style={{ fontSize: 11, fontWeight: 700, color: '#0f172a', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 12, display: 'flex', alignItems: 'center', gap: 6 }}>
+              <History size={13} style={{ color: '#3b82f6' }} /> Recent Activity
+            </h3>
+            <p style={{ fontSize: 11, color: '#94a3b8', fontStyle: 'italic', marginBottom: 8 }}>No tickets in the last 24 hours.</p>
+            <Link to="/dashboard" style={{ fontSize: 11, fontWeight: 600, color: '#3b82f6', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: 4 }}>
+              View full history <ArrowRight size={10} />
+            </Link>
+          </div>
         </div>
+
       </div>
     </div>
   );

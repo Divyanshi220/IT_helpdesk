@@ -3,6 +3,11 @@
 
 const API_BASE_URL = 'http://localhost:5000/api';
 
+const getAuthHeader = () => {
+  const token = localStorage.getItem('token');
+  return token ? { 'Authorization': `Bearer ${token}` } : {};
+};
+
 // Fallback Mock Database
 let mockTickets = [
   { id: 'TKT-92031', title: 'VPN connection dropping repeatedly', description: 'My VPN drops every 5 minutes when connected to the NY server.', department: 'Engineering', category: 'Network', priority: 'High', status: 'Open', email: 'dev@example.com', createdAt: '2026-04-18T09:12:00Z', notes: [] },
@@ -16,7 +21,9 @@ const delay = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
 export const getTickets = async () => {
   try {
-    const response = await fetch(`${API_BASE_URL}/tickets`);
+    const response = await fetch(`${API_BASE_URL}/tickets`, {
+      headers: getAuthHeader()
+    });
     if (!response.ok) throw new Error('Backend unavailable');
     return await response.json();
   } catch (error) {
@@ -28,7 +35,9 @@ export const getTickets = async () => {
 
 export const getTicketById = async (id) => {
   try {
-    const response = await fetch(`${API_BASE_URL}/tickets/${id}`);
+    const response = await fetch(`${API_BASE_URL}/tickets/${id}`, {
+      headers: getAuthHeader()
+    });
     if (!response.ok) throw new Error('Ticket not found');
     return await response.json();
   } catch (error) {
@@ -44,7 +53,7 @@ export const updateTicketStatus = async (id, status) => {
   try {
     const response = await fetch(`${API_BASE_URL}/tickets/${id}/status`, {
       method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { ...getAuthHeader(), 'Content-Type': 'application/json' },
       body: JSON.stringify({ status })
     });
     if (!response.ok) throw new Error('Failed to update status');
@@ -62,7 +71,7 @@ export const addTicketNote = async (id, message) => {
   try {
     const response = await fetch(`${API_BASE_URL}/tickets/${id}/notes`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { ...getAuthHeader(), 'Content-Type': 'application/json' },
       body: JSON.stringify({ message, sender: 'Agent' })
     });
     if (!response.ok) throw new Error('Failed to add note');
@@ -92,7 +101,7 @@ export const submitTicket = async (ticketData) => {
   try {
     const response = await fetch(`${API_BASE_URL}/tickets`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { ...getAuthHeader(), 'Content-Type': 'application/json' },
       body: JSON.stringify(ticketData)
     });
     if (!response.ok) throw new Error('Failed to create ticket on server');
@@ -147,7 +156,7 @@ export const analyzeDescription = async (description) => {
   try {
     const response = await fetch(`${API_BASE_URL}/ai/analyze`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { ...getAuthHeader(), 'Content-Type': 'application/json' },
       body: JSON.stringify({ description })
     });
     
